@@ -106,7 +106,15 @@ passing pytest tests — while the sandbox itself had no route to the internet.
 
 ## Contributors
 
-- Higoburo — architecture, implementation, demo, video
+Listed in the same order as the HackerSquad team roster on the submitted project:
 
-<!-- If a teammate contributed code, docs or the demo, add them here before
-     submitting: every contributor must be listed. -->
+- **Higoburo** (`fromtaoyuanhsinchy`, lead) — architecture, implementation, demo,
+  video, submission.
+- **Ayibike Kuannixibaike** — team member on the submitted roster.
+- **吳博軒** — team member on the submitted roster.
+
+Only the lead wrote code in this repository; the other two are carried on the
+submission roster, so they are named here to keep the two lists identical.
+
+<!-- If a teammate contributes code, docs or the demo later, describe it next to
+     their name here: every contributor must be listed. -->

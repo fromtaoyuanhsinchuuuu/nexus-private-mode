@@ -1,7 +1,13 @@
 # Demo video
 
-Final cut: `nexus-private-mode-demo.mp4` — 2:47, 1680×1050, silent screencast
-with a caption bar (no narration track; the caption text is the narration).
+Final cut: `nexus-private-mode-demo.mp4` — 2:47, 1680×1050, screencast with a
+caption bar and an `edge-tts` narration track (the captions are the same script,
+so the video works muted).
+
+The submitted recording is this cut as captured by the HackerSquad in-browser
+recorder (screen share + camera tile, 1920×1080, 2:51, −23.4 dB mean level):
+`project_rec_cmxoqzjv60010ps23i6ykp4lm-2026-12-15T141028.mp4` in the event's
+`hackersquadcontent` bucket.
 
 The recording is a real session of the real stack: every line on screen was
 produced by the running containers, and every claim in it is also checked by
@@ -40,7 +46,8 @@ produced by the running containers, and every claim in it is also checked by
 
 The caption bar is a one-line HTML strip under the terminal mirror, driven by a
 small local server (`POST /caption`) so the text always matches what is
-happening. Captions carry the narration because this machine has no TTS.
+happening. The narration is synthesised from the same caption script with
+`edge-tts` and muxed in at the segment boundaries, so audio and captions agree.
 
 ## Re-recording
 
