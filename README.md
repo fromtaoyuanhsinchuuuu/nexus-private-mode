@@ -136,6 +136,8 @@ What it does **not** defend against, and is documented rather than hidden:
 ## Built with
 
 Fireworks Nexus — the coding agent that wrote this project, and the agent inside
-the demo sandbox, both route model calls through Nexus Auto. See
-[docs/plan.md](docs/plan.md) for the build log and
+the demo sandbox, both route model calls through Nexus Auto. Measured usage,
+with the queries that produce it, is in
+[docs/usage-proof.md](docs/usage-proof.md). See [docs/plan.md](docs/plan.md) for
+the build log, [docs/demo.md](docs/demo.md) for the video, and
 [glossary.md](glossary.md) for terminology.

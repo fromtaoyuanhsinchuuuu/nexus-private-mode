@@ -2,6 +2,7 @@
 
 Fireworks Ultra-fast Buildathon — **Indie** track.
 Model option registered: **Nexus Auto — open and closed weights**.
+Demo video: `nexus-private-mode-demo.mp4` (2:47, captions, no narration track).
 
 ## One line
 
@@ -9,15 +10,18 @@ Nexus Private Mode runs a coding agent in a sandbox with exactly one network
 exit — an audited gate that holds the inference key — and nothing readable at
 rest.
 
-## The problem
+## 01 · The problem
 
-A coding agent runs with your privileges. It reads your files, and it can call
+A coding agent runs with your privileges. It reads your files and it can call
 any URL it likes, including one an attacker planted in a dependency, an issue
-comment or a README. The inference key sits in its environment, so one bad tool
-call is enough to leak the key or the repository. "Please don't exfiltrate"
-is not a security control.
+comment or a README. The inference key usually sits in its environment, so one
+bad tool call is enough to leak the key or the repository. "Please don't
+exfiltrate" is not a security control, and neither is a `.gitignore`.
 
-## The approach
+Who this is for: developers who want the agent to genuinely build and test code
+— install, run tests, iterate — without handing it the network or the key.
+
+## 02 · The walkthrough
 
 Four properties, each structural rather than advisory:
 
@@ -25,28 +29,58 @@ Four properties, each structural rather than advisory:
    network declared `internal: true`. It has no default route off the host and
    no external DNS, so there is no route to misuse. The gate is a reverse proxy
    for `/v1/*` (injecting the credential) and an allowlist-only forward proxy
-   for everything else; the allowlist is empty by default.
+   for everything else; the allowlist is empty by default. The inference host is
+   deliberately *not* in the allowlist, so the sandbox cannot use the gate to
+   tunnel back to the host's loopback services.
 2. **No credential inside.** The agent is configured with a dummy key and works
    anyway, because the gate discards the sandbox's `Authorization` header and
    injects the real one. The key lives in one 0600 file on the host.
 3. **Encrypted at rest.** The working tree is tmpfs; a guarded mirror copies it
    into a gocryptfs volume every 5 s and once more before unmounting. After the
-   kill switch, the disk holds ciphertext and nothing else.
+   kill switch, the disk holds ciphertext and nothing else. Restarting restores
+   the tree from that ciphertext.
 4. **Fail-closed and observable.** Every verdict is one JSON line, streamed to a
    loopback-only panel with live policy, counters and a kill switch.
 
-## What the demo shows
+### How Fireworks Nexus was used with my coding agent
 
-- `scripts/verify.sh` — 15 checks, run from inside the sandbox: no direct
-  internet, no DNS, no credential, real inference through the gate, three
-  blocked hosts, ciphertext at rest, tmpfs workspace. All passing.
-- A real task: OpenCode inside the sandbox writes `parse_slog.py` and its tests.
-  The agent's model calls appear as `ALLOWED` events; its attempts to reach
-  Debian mirrors and to install a runtime appear as `BLOCKED` events — and it
-  reports honestly that it cannot, because it cannot.
-- The kill switch: mirror, seal, stop. `grep` for a marker string across the
-  state directory finds nothing. Start again and the working tree is restored
-  from ciphertext.
+- The project was written by a coding agent connected to Fireworks Nexus with
+  the model set to **Nexus Auto** — architecture, code, debugging and this
+  document. Measured in the build session: **459 requests, 30.8M tokens, 457
+  successes**, upstream `api.fireworks.ai/inference/v1` model
+  `accounts/fireworks/routers/auto` (see `docs/usage-proof.md`).
+- The agent *inside* the demo sandbox also runs on Nexus Auto, but it reaches it
+  only through the gate: `baseURL http://172.31.244.1:8080/v1`, model
+  `fireworks-nexus-auto`, dummy key. So the same isolation that protects the
+  repository also protects the model credential, and Nexus Auto still serves the
+  sandbox's work.
+
+## 03 · The working demo
+
+Recorded end to end on the real stack, no mock output:
+
+- `./scripts/up.sh` — both containers start; `pm-agent` is on the internal
+  network, `pm-gate` is the only exit.
+- Inside the sandbox: `env | grep API_KEY` shows the dummy, `curl` fails with
+  "Could not resolve host", `getent hosts github.com` reports no DNS.
+- A real task: OpenCode writes `parse_slog.py` and `test_parse_slog.py`, runs
+  `python3 -m pytest -q` → `4 passed`. Its model calls appear in the panel as
+  `ALLOWED`; nothing else leaves the sandbox.
+- Three exfiltration attempts (`webhook.site`, `api.github.com`,
+  `169.254.169.254`) — all `403`, all logged, panel counters move.
+- `grep` inside the ciphertext finds no plaintext; `./scripts/verify.sh` →
+  **15 checks, 0 failures**; the kill switch mirrors, seals and stops; start
+  again and the workspace is restored from ciphertext.
+
+## 04 · My favorite Nexus feature
+
+**My favorite feature about Fireworks Nexus is Nexus Auto.** One endpoint routed
+every step of this build, so I never picked a model per task — planning, code
+generation, test writing and debugging all went to `routers/auto`. Example from
+this build: the sandboxed agent ran
+`opencode run --model gate/fireworks-nexus-auto "…create parse_slog.py…"`, the
+gate forwarded it to Nexus Auto, and the agent wrote the module plus four
+passing pytest tests — while the sandbox itself had no route to the internet.
 
 ## Limits, stated plainly
 
@@ -57,24 +91,22 @@ Four properties, each structural rather than advisory:
   `scripts/harden-host.sh` is applied. Documented, not hidden.
 - While running, the agent can read its own workspace; the vault protects data
   at rest, not a live sandbox from its own user.
-- The demo's upstream is the local OpenAI-compatible gateway this machine runs,
-  because the Fireworks account is credit-depleted and cannot mint a key.
-  Pointing the gate at `https://api.fireworks.ai/inference` is a two-variable
-  change; the sandbox is unchanged.
+- The demo's gate forwards to the local OpenAI-compatible gateway on this
+  machine, which holds the Nexus key and routes to
+  `accounts/fireworks/routers/auto`. Pointing the gate straight at
+  `https://api.fireworks.ai/inference` is a two-variable change (`UPSTREAM`,
+  `UPSTREAM_KEY`); the sandbox is unchanged.
 
-## How Nexus was used
+## Links
 
-- The project was written by a coding agent connected to Fireworks Nexus
-  (Nexus Auto) — every file in this repo, the debugging included.
-- The agent inside the demo sandbox also routes through Nexus Auto, via the
-  gate: `provider baseURL http://172.31.244.1:8080/v1`, model
-  `fireworks-nexus-auto`.
-- Usage proof: redacted dashboard screenshots attached to the submission form
-  (registration, track, model option, session activity).
+- Repository: https://github.com/fromtaoyuanhsinchuuuu/nexus-private-mode
+- Verification: `./scripts/verify.sh` → 15/15
+- Usage proof: `docs/usage-proof.md`
+- Glossary: `glossary.md`
 
 ## Contributors
 
-<!-- every contributor must be listed; fill in before submitting -->
+- Higoburo — architecture, implementation, demo, video
 
-- Higoburo — build, architecture, demo
-- <!-- teammate: name / handle, if they contribute -->
+<!-- If a teammate contributed code, docs or the demo, add them here before
+     submitting: every contributor must be listed. -->
