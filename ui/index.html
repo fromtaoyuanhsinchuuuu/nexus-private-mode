@@ -252,10 +252,10 @@ async function refresh() {
       else setCard('cred', 'bad', 'missing', 'gate has no key');
 
       const rules = $('rules');
-      const up = (g.upstream || '').replace(/^https?:\/\//, '').replace(/\/$/, '');
+      const upHost = (g.upstream || '').replace(/^https?:\/\//, '').replace(/\/$/, '');
       const tunnels = g.allowlist || [];
       rules.innerHTML =
-        (up ? '<div class="rule"><span class="tag allow">ALLOW</span><span class="host">' + esc(up) + ' <span style="color:var(--dim)">· inference, key injected</span></span></div>' : '') +
+        (upHost ? '<div class="rule"><span class="tag allow">ALLOW</span><span class="host">' + esc(upHost) + ' <span style="color:var(--dim)">· inference, key injected</span></span></div>' : '') +
         tunnels.map(h =>
           '<div class="rule"><span class="tag allow">ALLOW</span><span class="host">' + esc(h) + ' <span style="color:var(--dim)">· tunnel</span></span></div>'
         ).join('') +
