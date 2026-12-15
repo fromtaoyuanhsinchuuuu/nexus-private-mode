@@ -58,6 +58,14 @@ proof.
       to the project (the build itself is done through Nexus Auto)
 - [ ] Team status confirmed in dashboard (solo vs team, designate submitter)
 
+
+## Confirmed registration (dashboard, 2026-12-15)
+
+- Application **Approved**; track **Indie**; model option **Nexus Auto — open and closed weights**; registration Confirmed (submitted 12/14 09:30 UTC).
+- Team: **2 of 5 registered** — team creator (Higoburo) + one teammate (Indie track, registered, awaiting own decision). Team code kept out of this repo; see dashboard.
+- Booster: invite-5-friends (1/5) for Day-0 Ultra-fast; optional.
+- Each builder needs their own Nexus account/pass; submission must list every contributor.
+
 ## Open questions
 
 - Team: who's registered with our team code? (check dashboard)
