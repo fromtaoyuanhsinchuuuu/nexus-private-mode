@@ -16,6 +16,7 @@ ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends \
       ca-certificates curl git jq less procps ripgrep fuse3 tini \
       rsync gosu mount \
+      python3 python3-pytest make \
  && rm -rf /var/lib/apt/lists/*
 
 # gocryptfs: encryption at rest for the workspace vault (static build, so the

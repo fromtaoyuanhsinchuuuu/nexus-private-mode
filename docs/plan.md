@@ -10,7 +10,7 @@ proof.
 ```
 pm-agent  (docker network "core", internal:true)  ──▶  pm-gate  (host net)
    opencode, uid 1000, no credential                    172.31.244.1:8080
-   /workspace tmpfs, /vault/plain gocryptfs                │
+   /workspace tmpfs, /vault-plain gocryptfs                │
                                                            ▼
                                               http://127.0.0.1:4000
                                               (local gateway → Nexus Auto)
@@ -49,7 +49,7 @@ pm-agent  (docker network "core", internal:true)  ──▶  pm-gate  (host net)
   mount works in the container's own namespace. The passphrase is a host 0600
   file mounted read-only; only the container's root process can read it.
 - **Workspace tmpfs + mirror.** `/workspace` is tmpfs (4 GB): plaintext never
-  reaches the disk. A mirror loop `rsync`s it into `/vault/plain` every 5 s,
+  reaches the disk. A mirror loop `rsync`s it into `/vault-plain` every 5 s,
   guarded by `mountpoint -q` so it can never write plaintext into the
   ciphertext directory. On SIGTERM it mirrors once more and unmounts.
 - **Web UI**: dependency-free Node server on `127.0.0.1:7788` (port checked
@@ -66,13 +66,14 @@ pm-agent  (docker network "core", internal:true)  ──▶  pm-gate  (host net)
       inference through the gate OK, everything else blocked and logged.
 - [x] **D2 (12/15)**: agent container image (opencode + gocryptfs + rsync),
       gocryptfs vault mount, tmpfs workspace, mirror loop, kill switch.
-- [ ] **D3 (12/17)**: Web UI (events, vault status, sandbox status, kill
+- [x] **D3 (12/15)**: Web UI (events, vault status, sandbox status, kill
       switch); event persistence (JSONL audit log).
-- [ ] **D4 (12/18)**: acceptance tests w/ synthetic data (from the original
+- [x] **D4 (12/15)**: acceptance tests w/ synthetic data (from the original
       spec: isolation, no exfil, fail-closed on gate failure, lock-on-stop);
       kill-switch demo; DNS/UDP exfil attempts blocked (gate only proxies
       HTTP(S) — also block direct DNS by container network config).
-- [ ] **D5 (12/19)**: README, architecture doc, cleanup, public repo,
+      `scripts/verify.sh`: 15/15 passing, including a full seal/restore cycle.
+- [x] **D5 (12/15)**: README, architecture doc, cleanup, public repo,
       full dry-run of the demo script; record Nexus usage screenshots.
 - [ ] **D6 (12/20)**: demo video + HackerSquad submission. Buffer day.
 

@@ -17,7 +17,7 @@ persists is encrypted.
   │   │ pm-agent                    │                                     │
   │   │   opencode (uid 1000)       │                                     │
   │   │   /workspace = tmpfs        │  no credential, no internet         │
-  │   │   /vault/plain = gocryptfs  │                                     │
+  │   │   /vault-plain = gocryptfs  │                                     │
   │   └──────────┬──────────────────┘                                     │
   │              │  the one permitted route                               │
   │              │  172.31.244.1:8080                                    │
