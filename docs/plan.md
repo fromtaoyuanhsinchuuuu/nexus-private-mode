@@ -5,37 +5,67 @@ Rules: new project started in build week; agent connected to Nexus for the
 build; public GitHub repo + demo video on HackerSquad + redacted Nexus usage
 proof.
 
-## Architecture decisions (already verified on DGX)
+## Architecture (settled 12/15, verified on DGX)
 
-- **Isolation = Docker** (user is in docker group, no sudo needed; server
-  v29.6.2). Agent container on an internal network with no internet;
-  gate container is the only one with an external route.
-- **gocryptfs works inside the container**: `/dev/fuse` exists (crw-rw-rw-);
-  ship the gocryptfs binary in the image, `--device /dev/fuse`, run as root
-  in container. Plaintext mount only while running.
-- **Workspace tmpfs**: agent works in `/workspace` on tmpfs; a sync daemon
-  mirrors changes into the vault (gocryptfs) so at-rest is always ciphertext.
-- **Gate = Node MITM HTTPS proxy** with local CA. Allowlist hosts:
-  `api.fireworks.ai` (+ `nexus.fireworks.ai`, `registry.npmjs.org`/pip
-  optional — decide: default deny, flag `--allow` per run). Injects
-  `Authorization: Bearer <FIREWORKS_API_KEY>` so the sandbox holds no key.
-  Emits events: `{ts, verdict: allowed|blocked, host, method, path, bytes}`.
-- **Agent**: OpenCode inside the container, provider baseURL
-  `http://gate:4000/v1`, model `accounts/fireworks/models/auto` (Nexus Auto
-  via the Fireworks API). Alternative demo path: `nexus opencode` inside the
-  sandbox once we verify how nexus CLI authenticates (may hold a token —
-  would weaken the "no credentials in sandbox" claim; the gate-injected key
-  path is the product story).
-- **Web UI**: single Node server on 127.0.0.1 (port TBD, re-check service
-  inventory right before binding), WebSocket event stream + kill switch.
+```
+pm-agent  (docker network "core", internal:true)  ──▶  pm-gate  (host net)
+   opencode, uid 1000, no credential                    172.31.244.1:8080
+   /workspace tmpfs, /vault/plain gocryptfs                │
+                                                           ▼
+                                              http://127.0.0.1:4000
+                                              (local gateway → Nexus Auto)
+```
+
+- **Isolation = Docker.** The user is in the docker group, so no sudo is
+  needed. `pm-agent` joins only `core`, declared `internal: true`: no default
+  route off-host, no external DNS. Verified from inside: `https://example.com`
+  unreachable, raw-IP HTTP unreachable, `getent hosts github.com` fails.
+- **Subnet `172.31.244.0/24`**, chosen after enumerating every existing docker
+  network (`172.31.240.0/24` is taken by an unrelated stack). The gate binds
+  the bridge address `172.31.244.1:8080`, not `0.0.0.0`, so nothing else on the
+  host or LAN can use it.
+- **The gate is not a TLS MITM.** Earlier plan said "local CA"; the shipped
+  design is simpler and needs no CA, no certificate distribution and no
+  `NODE_EXTRA_CA_CERTS` inside the sandbox:
+  - `/v1/*` in origin form → reverse-proxied to `UPSTREAM` with
+    `Authorization: Bearer <UPSTREAM_KEY>` injected and the sandbox's own
+    header discarded (streaming/SSE piped through).
+  - absolute-form `http://` and `CONNECT host:port` → forwarded only if the
+    host is on the allowlist, else `403` + a `blocked` event.
+  - everything else → `403`. Fail-closed by default.
+- **Credential containment.** `UPSTREAM_KEY` lives in
+  `~/.config/nexus-private-mode/env` (0600) and is read only by the gate
+  container. The sandbox is configured with `OPENAI_API_KEY=pm-sandbox-dummy`
+  and still works, because the gate overwrites the header.
+- **Upstream = the local OpenAI-compatible gateway at `127.0.0.1:4000`**,
+  which routes `fireworks-nexus-auto` (Nexus Auto). This is what makes the
+  demo possible on this machine: the Fireworks account itself is
+  `CREDIT_DEPLETED`, so a personal Fireworks key cannot be minted
+  (`Failed to create personal API key — account is suspended`). Pointing the
+  gate straight at `https://api.fireworks.ai/inference` with a real key is a
+  one-line change (`UPSTREAM` + `UPSTREAM_KEY`), documented in the README.
+- **gocryptfs inside the container**: static build (arm64 here — BuildKit's
+  `TARGETARCH` must not be defaulted), `/dev/fuse` device + `SYS_ADMIN` so the
+  mount works in the container's own namespace. The passphrase is a host 0600
+  file mounted read-only; only the container's root process can read it.
+- **Workspace tmpfs + mirror.** `/workspace` is tmpfs (4 GB): plaintext never
+  reaches the disk. A mirror loop `rsync`s it into `/vault/plain` every 5 s,
+  guarded by `mountpoint -q` so it can never write plaintext into the
+  ciphertext directory. On SIGTERM it mirrors once more and unmounts.
+- **Web UI**: dependency-free Node server on `127.0.0.1:7788` (port checked
+  against the service inventory and live `ss` before binding). SSE event
+  stream, live policy, gate/sandbox/vault cards, kill switch.
+- **Known exposure, documented not hidden**: from inside the sandbox the only
+  host port that answers is 22 (SSH). `scripts/harden-host.sh` closes it with
+  an iptables chain (needs sudo; optional).
 
 ## Day plan
 
-- [ ] **D1 (12/15)**: repo scaffold, gate proxy core (allowlist + MITM +
-      key injection + event log), docker compose for sandbox+gate, smoke
-      test: curl through gate OK, curl elsewhere blocked.
-- [ ] **D2 (12/16)**: agent container image (opencode + node), OpenCode
-      running a task through the gate; gocryptfs vault mount + tmpfs sync.
+- [x] **D1 (12/15)**: repo scaffold, gate proxy core (allowlist + key
+      injection + event log), docker compose for sandbox+gate, smoke test:
+      inference through the gate OK, everything else blocked and logged.
+- [x] **D2 (12/15)**: agent container image (opencode + gocryptfs + rsync),
+      gocryptfs vault mount, tmpfs workspace, mirror loop, kill switch.
 - [ ] **D3 (12/17)**: Web UI (events, vault status, sandbox status, kill
       switch); event persistence (JSONL audit log).
 - [ ] **D4 (12/18)**: acceptance tests w/ synthetic data (from the original

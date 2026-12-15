@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nexus Private Mode</title>
+<style>
+  :root{
+    --bg:#0a0c0f; --panel:#101318; --panel-2:#14181e; --line:#1e242c;
+    --text:#e8ecf2; --muted:#7d8794; --dim:#5a636f;
+    --ok:#35d399; --warn:#f0b429; --bad:#ff5f5f; --accent:#6aa9ff;
+    --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;
+    --sans:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Inter,Roboto,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0; background:var(--bg); color:var(--text); font-family:var(--sans);
+    font-size:14px; line-height:1.45; -webkit-font-smoothing:antialiased;
+    background-image:radial-gradient(900px 500px at 12% -10%,rgba(106,169,255,.07),transparent 70%),
+                     radial-gradient(700px 400px at 100% 0%,rgba(53,211,153,.05),transparent 65%);
+  }
+  .wrap{max-width:1180px; margin:0 auto; padding:26px 22px 40px}
+
+  /* header */
+  header{display:flex; align-items:center; gap:14px; padding-bottom:18px; border-bottom:1px solid var(--line)}
+  .mark{
+    width:34px;height:34px;border-radius:9px;flex:none;
+    background:linear-gradient(150deg,#1b2733,#0e1419);
+    border:1px solid #26313d; display:grid; place-items:center;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.05);
+  }
+  .mark svg{width:18px;height:18px}
+  h1{font-size:16px; font-weight:600; margin:0; letter-spacing:-.01em}
+  .sub{font-size:11.5px; color:var(--dim); font-family:var(--mono); letter-spacing:.02em}
+  .spacer{flex:1}
+  .clock{font-family:var(--mono); font-size:12px; color:var(--muted)}
+  .kill{
+    font:inherit; font-size:12.5px; font-weight:600; color:#ffdede; cursor:pointer;
+    background:rgba(255,95,95,.09); border:1px solid rgba(255,95,95,.32);
+    padding:7px 13px; border-radius:7px; transition:background .15s,border-color .15s;
+  }
+  .kill:hover{background:rgba(255,95,95,.16); border-color:rgba(255,95,95,.55)}
+  .kill:disabled{opacity:.5; cursor:default}
+
+  /* status cards */
+  .cards{display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin:20px 0}
+  .card{
+    background:var(--panel); border:1px solid var(--line); border-radius:11px; padding:13px 14px;
+    position:relative; overflow:hidden;
+  }
+  .card::before{content:""; position:absolute; inset:0 auto 0 0; width:2px; background:var(--dim); opacity:.8}
+  .card.ok::before{background:var(--ok)} .card.bad::before{background:var(--bad)} .card.warn::before{background:var(--warn)}
+  .card .k{font-size:10.5px; text-transform:uppercase; letter-spacing:.09em; color:var(--dim); font-weight:600}
+  .card .v{font-family:var(--mono); font-size:15px; margin-top:5px; letter-spacing:-.01em}
+  .card .n{font-size:11.5px; color:var(--muted); margin-top:3px; font-family:var(--mono)}
+  .dot{display:inline-block; width:7px; height:7px; border-radius:50%; margin-right:7px; vertical-align:1px}
+  .dot.ok{background:var(--ok); box-shadow:0 0 0 3px rgba(53,211,153,.14)}
+  .dot.bad{background:var(--bad); box-shadow:0 0 0 3px rgba(255,95,95,.14)}
+  .dot.warn{background:var(--warn); box-shadow:0 0 0 3px rgba(240,180,41,.14)}
+  .dot.dim{background:var(--dim)}
+
+  /* main grid */
+  .grid{display:grid; grid-template-columns:1fr 320px; gap:12px; align-items:start}
+  .panel{background:var(--panel); border:1px solid var(--line); border-radius:11px; overflow:hidden}
+  .panel h2{
+    font-size:11px; text-transform:uppercase; letter-spacing:.09em; color:var(--dim);
+    margin:0; padding:11px 14px; border-bottom:1px solid var(--line); font-weight:600;
+    display:flex; align-items:center; gap:8px;
+  }
+  .panel h2 .count{
+    margin-left:auto; font-family:var(--mono); font-size:11px; color:var(--muted);
+    background:var(--panel-2); border:1px solid var(--line); border-radius:5px; padding:1px 6px;
+    letter-spacing:0; text-transform:none;
+  }
+
+  /* event feed */
+  #feed{max-height:min(60vh,560px); overflow:auto; scrollbar-width:thin}
+  #feed::-webkit-scrollbar{width:8px}
+  #feed::-webkit-scrollbar-thumb{background:#242c36; border-radius:4px}
+  .ev{
+    display:grid; grid-template-columns:76px 60px 1fr auto; gap:10px; align-items:baseline;
+    padding:8px 14px; border-bottom:1px solid rgba(30,36,44,.55); font-family:var(--mono); font-size:12px;
+  }
+  .ev:last-child{border-bottom:0}
+  .ev.blocked{background:linear-gradient(90deg,rgba(255,95,95,.055),transparent 60%)}
+  .ev .t{color:var(--dim)}
+  .badge{
+    font-size:10px; font-weight:700; letter-spacing:.06em; padding:2px 6px; border-radius:4px;
+    text-align:center; white-space:nowrap;
+  }
+  .badge.allowed{color:var(--ok); background:rgba(53,211,153,.1); border:1px solid rgba(53,211,153,.24)}
+  .badge.blocked{color:var(--bad); background:rgba(255,95,95,.1); border:1px solid rgba(255,95,95,.26)}
+  .ev .h{color:var(--text); overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .ev .h .m{color:var(--muted)}
+  .ev .h .p{color:var(--dim)}
+  .ev .r{color:var(--dim); font-size:11px; white-space:nowrap}
+  .empty{padding:26px 14px; color:var(--dim); font-family:var(--mono); font-size:12px; text-align:center}
+
+  /* side panels */
+  .stack{display:grid; gap:12px}
+  .kv{display:flex; justify-content:space-between; gap:10px; padding:8px 14px; font-family:var(--mono); font-size:12px; border-bottom:1px solid rgba(30,36,44,.55)}
+  .kv:last-child{border-bottom:0}
+  .kv .k{color:var(--dim)}
+  .kv .v{color:var(--text); text-align:right; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .rule{display:flex; align-items:center; gap:8px; padding:8px 14px; font-family:var(--mono); font-size:12px; border-bottom:1px solid rgba(30,36,44,.55)}
+  .rule:last-child{border-bottom:0}
+  .rule .tag{font-size:10px; font-weight:700; letter-spacing:.05em; padding:1px 6px; border-radius:4px; border:1px solid}
+  .rule .tag.allow{color:var(--ok); border-color:rgba(53,211,153,.3); background:rgba(53,211,153,.08)}
+  .rule .tag.deny{color:var(--bad); border-color:rgba(255,95,95,.3); background:rgba(255,95,95,.08)}
+  .rule .host{color:var(--text); overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .big{display:flex; gap:0; border-top:0}
+  .big div{flex:1; padding:12px 14px; border-right:1px solid var(--line)}
+  .big div:last-child{border-right:0}
+  .big .n{font-family:var(--mono); font-size:20px; letter-spacing:-.02em}
+  .big .l{font-size:10.5px; text-transform:uppercase; letter-spacing:.08em; color:var(--dim); margin-top:2px}
+  footer{margin-top:18px; color:var(--dim); font-size:11.5px; font-family:var(--mono); display:flex; gap:14px; flex-wrap:wrap}
+  @media (max-width:900px){.cards{grid-template-columns:repeat(2,1fr)} .grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="mark">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#6aa9ff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 2.6 4.5 6v6c0 4.6 3.2 8.3 7.5 9.4 4.3-1.1 7.5-4.8 7.5-9.4V6L12 2.6Z"/>
+        <path d="M9 12.2l2.1 2.1L15.2 10"/>
+      </svg>
+    </div>
+    <div>
+      <h1>Nexus Private Mode</h1>
+      <div class="sub">isolated agent sandbox · single gated egress</div>
+    </div>
+    <div class="spacer"></div>
+    <div class="clock" id="clock">--:--:--</div>
+    <button class="kill" id="kill">Kill switch</button>
+  </header>
+
+  <div class="cards">
+    <div class="card" id="c-gate">
+      <div class="k">Gate</div>
+      <div class="v"><span class="dot dim" id="d-gate"></span><span id="v-gate">checking</span></div>
+      <div class="n" id="n-gate">&nbsp;</div>
+    </div>
+    <div class="card" id="c-sandbox">
+      <div class="k">Sandbox</div>
+      <div class="v"><span class="dot dim" id="d-sandbox"></span><span id="v-sandbox">checking</span></div>
+      <div class="n" id="n-sandbox">&nbsp;</div>
+    </div>
+    <div class="card" id="c-cred">
+      <div class="k">Credential</div>
+      <div class="v"><span class="dot dim" id="d-cred"></span><span id="v-cred">checking</span></div>
+      <div class="n" id="n-cred">&nbsp;</div>
+    </div>
+    <div class="card" id="c-vault">
+      <div class="k">Vault</div>
+      <div class="v"><span class="dot dim" id="d-vault"></span><span id="v-vault">checking</span></div>
+      <div class="n" id="n-vault">&nbsp;</div>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="panel">
+      <h2>Egress events <span class="count" id="ev-count">0</span></h2>
+      <div id="feed"><div class="empty">waiting for the gate…</div></div>
+    </div>
+
+    <div class="stack">
+      <div class="panel">
+        <h2>Policy</h2>
+        <div id="rules"></div>
+      </div>
+      <div class="panel">
+        <h2>Throughput</h2>
+        <div class="big">
+          <div><div class="n" id="s-allowed">0</div><div class="l">allowed</div></div>
+          <div><div class="n" id="s-blocked">0</div><div class="l">blocked</div></div>
+          <div><div class="n" id="s-bytes">0</div><div class="l">bytes</div></div>
+        </div>
+      </div>
+      <div class="panel">
+        <h2>Gate</h2>
+        <div class="kv"><span class="k">upstream</span><span class="v" id="g-up">—</span></div>
+        <div class="kv"><span class="k">bind</span><span class="v" id="g-bind">—</span></div>
+        <div class="kv"><span class="k">uptime</span><span class="v" id="g-up-time">—</span></div>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    <span>the sandbox holds no credential and no route out</span>
+    <span>·</span>
+    <span>every attempt is recorded, allowed or blocked</span>
+  </footer>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmtBytes = (n) => n > 1e6 ? (n/1e6).toFixed(1)+' MB' : n > 1e3 ? (n/1e3).toFixed(1)+' KB' : String(n||0);
+const hhmmss = (iso) => { const d = new Date(iso); return isNaN(d) ? '--:--:--' : d.toTimeString().slice(0,8); };
+
+let rendered = 0;
+const seen = new Set();
+
+function addEvent(ev) {
+  const feed = $('feed');
+  const key = ev.ts + '|' + (ev.host||'') + '|' + (ev.method||'') + '|' + (ev.status||'');
+  if (seen.has(key)) return;
+  seen.add(key);
+  if (seen.size > 1200) seen.clear();
+
+  if (!rendered) feed.innerHTML = '';
+  const el = document.createElement('div');
+  el.className = 'ev ' + (ev.verdict === 'blocked' ? 'blocked' : '');
+  el.innerHTML =
+    '<span class="t">' + hhmmss(ev.ts) + '</span>' +
+    '<span class="badge ' + esc(ev.verdict) + '">' + esc((ev.verdict||'').toUpperCase()) + '</span>' +
+    '<span class="h"><span class="m">' + esc(ev.method||'') + '</span> ' + esc(ev.host||'local') +
+      '<span class="p">' + esc(ev.path||'') + '</span></span>' +
+    '<span class="r">' + esc(ev.status ?? '') + (ev.bytes ? ' · ' + fmtBytes(ev.bytes) : '') + '</span>';
+  feed.prepend(el);
+  rendered++;
+  while (feed.children.length > 300) feed.lastChild.remove();
+  $('ev-count').textContent = String(rendered);
+}
+
+function setCard(id, cls, text, note) {
+  $('c-' + id).className = 'card ' + cls;
+  $('d-' + id).className = 'dot ' + (cls || 'dim');
+  $('v-' + id).textContent = text;
+  $('n-' + id).textContent = note || '\u00a0';
+}
+
+async function refresh() {
+  try {
+    const r = await fetch('/api/state', { cache: 'no-store' });
+    const s = await r.json();
+    const g = s.gate || {};
+
+    if (g.reachable) {
+      setCard('gate', 'ok', 'enforcing', g.allowlist && g.allowlist.length ? g.allowlist.length + ' tunnels allowed' : 'inference only');
+      $('g-up').textContent = (g.upstream || '').replace(/^https?:\/\//, '');
+      $('g-bind').textContent = g.bind || '—';
+      const up = g.uptime_s || 0;
+      $('g-up-time').textContent = up > 3600 ? Math.floor(up/3600)+'h '+Math.floor(up%3600/60)+'m' : up > 60 ? Math.floor(up/60)+'m '+up%60+'s' : up+'s';
+      $('s-allowed').textContent = (g.counters && g.counters.allowed) || 0;
+      $('s-blocked').textContent = (g.counters && g.counters.blocked) || 0;
+      $('s-bytes').textContent = fmtBytes((g.counters && g.counters.bytes) || 0);
+
+      if (g.credential_injected) setCard('cred', 'ok', 'held by gate', 'sandbox has none');
+      else setCard('cred', 'bad', 'missing', 'gate has no key');
+
+      const rules = $('rules');
+      const up = (g.upstream || '').replace(/^https?:\/\//, '').replace(/\/$/, '');
+      const tunnels = g.allowlist || [];
+      rules.innerHTML =
+        (up ? '<div class="rule"><span class="tag allow">ALLOW</span><span class="host">' + esc(up) + ' <span style="color:var(--dim)">· inference, key injected</span></span></div>' : '') +
+        tunnels.map(h =>
+          '<div class="rule"><span class="tag allow">ALLOW</span><span class="host">' + esc(h) + ' <span style="color:var(--dim)">· tunnel</span></span></div>'
+        ).join('') +
+        '<div class="rule"><span class="tag deny">DENY</span><span class="host">everything else</span></div>';
+    } else {
+      setCard('gate', 'bad', 'down', g.error || 'unreachable');
+      setCard('cred', 'dim', 'unknown', '');
+    }
+
+    const sb = s.sandbox || {};
+    if (sb.status === 'running') setCard('sandbox', 'ok', 'isolated', 'internal network · no egress');
+    else setCard('sandbox', 'warn', sb.status || 'absent', '');
+
+    const v = s.vault || {};
+    if (v.status === 'open') setCard('vault', 'warn', 'open', 'encrypted at rest');
+    else if (v.status === 'locked') setCard('vault', 'ok', 'sealed', 'gocryptfs');
+    else setCard('vault', 'dim', v.status || 'unknown', '');
+
+    (s.events || []).forEach(addEvent);
+  } catch (e) {
+    setCard('gate', 'bad', 'unreachable', 'panel lost the gate');
+  }
+}
+
+function stream() {
+  try {
+    const es = new EventSource('/api/events');
+    es.onmessage = (m) => { try { addEvent(JSON.parse(m.data)); } catch {} };
+  } catch {}
+}
+
+$('kill').addEventListener('click', async () => {
+  if (!confirm('Kill switch: stop the sandbox and seal the vault?')) return;
+  const b = $('kill');
+  b.disabled = true; b.textContent = 'stopping…';
+  try {
+    const r = await fetch('/api/kill', { method: 'POST' });
+    const d = await r.json();
+    b.textContent = d.ok ? 'stopped' : 'failed';
+  } catch { b.textContent = 'failed'; }
+  setTimeout(() => { b.disabled = false; b.textContent = 'Kill switch'; refresh(); }, 2500);
+});
+
+setInterval(() => { $('clock').textContent = new Date().toTimeString().slice(0,8) + ' UTC' + (() => { const o = -new Date().getTimezoneOffset()/60; return (o>=0?'+':'') + o; })(); }, 1000);
+refresh(); setInterval(refresh, 3000); stream();
+</script>
+</body>
+</html>

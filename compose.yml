@@ -1,0 +1,86 @@
+# Nexus Private Mode — the real stack.
+#
+#   sandbox (internal net, no egress) --> gate (host net, holds the credential)
+#                                       --> inference gateway (127.0.0.1:4000)
+#
+# The sandbox has no route to the internet and no credential. The Gate is the
+# only exit and the only holder of the key.
+#
+# Start it with scripts/up.sh (it supplies UPSTREAM_KEY from the 0600 env file).
+name: pm
+
+services:
+  gate:
+    build: ./gate
+    container_name: pm-gate
+    # Host networking is what lets the Gate reach the inference gateway on
+    # 127.0.0.1:4000 and bind the sandbox bridge address below. The sandbox
+    # itself is on an internal network and cannot reach either.
+    network_mode: host
+    environment:
+      BIND: 172.31.244.1
+      PORT: "8080"
+      UPSTREAM: http://127.0.0.1:4000
+      UPSTREAM_PREFIX: /v1
+      UPSTREAM_KEY: ${UPSTREAM_KEY:?UPSTREAM_KEY is required - run scripts/up.sh}
+      # Hosts the sandbox may tunnel to (CONNECT). Empty by default: the only
+      # reachable thing is the inference upstream, via the reverse proxy. Add
+      # e.g. api.fireworks.ai here only if a tool inside really needs it.
+      ALLOWLIST: ${ALLOWLIST:-}
+      EVENTS_FILE: /events/events.jsonl
+    volumes:
+      - ./state:/events
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://172.31.244.1:8080/__pm/status').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  agent:
+    build:
+      context: ./sandbox
+    container_name: pm-agent
+    hostname: sandbox
+    # Internal network only: no route off-host, no DNS to the outside world.
+    networks:
+      - core
+    # The working tree is RAM-only. Plaintext never reaches the disk.
+    tmpfs:
+      - /workspace:rw,size=4g,mode=1777
+    # gocryptfs needs FUSE; mounting inside its own namespace needs SYS_ADMIN.
+    # Both are scoped to this throwaway sandbox container.
+    devices:
+      - /dev/fuse:/dev/fuse
+    cap_add:
+      - SYS_ADMIN
+    # Docker's default AppArmor profile denies mount(2) even with SYS_ADMIN, so
+    # gocryptfs cannot attach its FUSE filesystem. Unconfined here, on a
+    # throwaway container, is the documented trade-off (see README threat model).
+    security_opt:
+      - apparmor:unconfined
+    environment:
+      GATE_URL: http://172.31.244.1:8080
+      PM_REALM: private-mode
+      PM_PASSFILE: /run/pm/vault.pass
+      # The agent's own credential is a dummy. The Gate discards it and injects
+      # the real one, so nothing usable lives inside the sandbox.
+      OPENAI_BASE_URL: http://172.31.244.1:8080/v1
+      OPENAI_API_KEY: pm-sandbox-dummy
+    volumes:
+      # ciphertext vault lives on the host; the plaintext mount exists only
+      # inside this container.
+      - ./state/vault:/vault
+      # the vault passphrase is host-only, 0600, read-only here
+      - ${PM_VAULT_PASS:?run scripts/up.sh}:/run/pm/vault.pass:ro
+    depends_on:
+      - gate
+    stop_grace_period: 20s
+
+networks:
+  core:
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.31.244.0/24

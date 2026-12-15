@@ -1,0 +1,26 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "providers": {
+    "gate": {
+      "name": "Nexus (Private Mode gate)",
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "http://172.31.244.1:8080/v1",
+        "apiKey": "pm-sandbox-dummy",
+        "headerTimeout": 120000,
+        "chunkTimeout": 180000,
+        "timeout": 900000
+      },
+      "models": {
+        "fireworks-nexus-auto": {
+          "name": "Nexus Auto (via gate)",
+          "modelID": "fireworks-nexus-auto",
+          "capabilities": { "tools": true, "input": ["text"], "output": ["text"] },
+          "limit": { "context": 200000, "output": 32000 }
+        }
+      }
+    }
+  },
+  "model": "gate/fireworks-nexus-auto",
+  "share": "disabled"
+}
