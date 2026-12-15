@@ -104,6 +104,14 @@ passing pytest tests — while the sandbox itself had no route to the internet.
 - Usage proof: `docs/usage-proof.md`
 - Glossary: `glossary.md`
 
+## Submission record
+
+- Submitted to HackerSquad (Fireworks Ultra-fast Buildathon, Indie track) on
+  2026-12-15 22:15:26 GMT+8, deadline 2026-12-21 07:59 UTC.
+- Demo video take: `project_rec_cmxoqzjv60010ps23i6ykp4lm-2026-12-15T141028.mp4`
+  (1920×1080, 2:51, screen share + camera tile, −23.4 dB mean audio).
+- Draft id `cmxoqzjv60010ps23i6ykp4lm`; project status "Submitted".
+
 ## Contributors
 
 Listed in the same order as the HackerSquad team roster on the submitted project:
